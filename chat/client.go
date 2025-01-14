@@ -6,6 +6,7 @@ import (
     "log"
     "net"
     "os"
+    "strings"
     "time"
 )
 
@@ -25,33 +26,50 @@ func HandleClient(conn net.Conn) {
         fmt.Fprintln(conn, line)
     }
 
-    fmt.Fprintf(conn, "Please enter your name:")
+    fmt.Fprintf(conn, "Please enter your name: ")
     clientScanner := bufio.NewScanner(conn)
-    name := ""
-    if clientScanner.Scan() {
-        name = clientScanner.Text()
+    var name string
+    for {
+        if clientScanner.Scan() {
+            name = clientScanner.Text()
+            name = strings.TrimSpace(name)
+            if name == "" {
+                fmt.Fprintln(conn, "Name cannot be empty. Please enter a valid name:")
+                conn.Close()
+                continue
+            }
+
+            if isNameTaken(name) {
+                fmt.Fprintf(conn, "The name '%s' is already taken. Please choose another name:\n", name)
+                conn.Close()
+                continue
+            }
+            break
+        }
     }
+
     client := &Client{conn: conn, name: name}
     mutex.Lock()
     clients[conn] = client
     mutex.Unlock()
     joinMessage := fmt.Sprintf("%s has joined our chat...", name)
-    broadcastCon(joinMessage, client)
+    broadcastCon(joinMessage, client) 
 
+    
     mutex.Lock()
     for _, msg := range history {
-        fmt.Fprint(conn, msg)
+        fmt.Fprintln(conn, msg)
     }
     mutex.Unlock()
 
     fmt.Fprintf(conn, "Hello %s! You can now start chatting.\n", name)
-    fmt.Fprintf(conn, "[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), name)
+    fmt.Fprintf(conn, "[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), name)
 
   
     for clientScanner.Scan() {
         msg := clientScanner.Text()
         broadcastMessage(msg, client)
-        fmt.Fprintf(conn, "[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), client.name)
+        fmt.Fprintf(conn, "[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), client.name)
     }
 
     leftMessage := fmt.Sprintf("%s has left our chat...", name)
@@ -64,4 +82,15 @@ func HandleClient(conn net.Conn) {
     if err := clientScanner.Err(); err != nil {
         log.Println("Error reading from client:", err)
     }
+}
+
+func isNameTaken(name string) bool {
+    mutex.Lock()
+    defer mutex.Unlock()
+    for _, client := range clients {
+        if client.name == name {
+            return true
+        }
+    }
+    return false
 }
