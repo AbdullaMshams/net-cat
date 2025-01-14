@@ -68,8 +68,10 @@ func HandleClient(conn net.Conn) {
   
     for clientScanner.Scan() {
         msg := clientScanner.Text()
+        if strings.TrimSpace(msg) != "" {
         broadcastMessage(msg, client)
-        fmt.Fprintf(conn, "[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), client.name)
+    }
+    fmt.Fprintf(conn, "[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), client.name)
     }
 
     leftMessage := fmt.Sprintf("%s has left our chat...", name)
